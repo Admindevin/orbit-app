@@ -1,0 +1,54 @@
+{
+  "name": "orbit-app",
+  "version": "1.0.0",
+  "description": "A modern social media application",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "packages/backend/src/modules/*",
+    "packages/shared/*"
+  ],
+  "scripts": {
+    "dev": "./scripts/dev.sh",
+    "build": "lerna run build --parallel",
+    "test": "lerna run test --parallel",
+    "lint": "lerna run lint --parallel",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
+    "lint:staged": "./scripts/lint-staged.sh",
+    "db:seed": "ts-node scripts/seed-database.ts",
+    "db:migrate": "cd packages/backend && npm run migrate:up",
+    "db:reset": "cd packages/backend && npm run migrate:reset",
+    "deploy:staging": "./scripts/deploy.sh staging",
+    "deploy:prod": "./scripts/deploy.sh production",
+    "gcp:setup": "./scripts/gcp-setup.sh",
+    "prepare": "husky install"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "eslint": "^8.45.0",
+    "eslint-config-prettier": "^8.8.0",
+    "eslint-plugin-react": "^7.33.0",
+    "eslint-plugin-react-hooks": "^4.6.0",
+    "husky": "^8.0.3",
+    "lerna": "^7.1.0",
+    "lint-staged": "^13.2.3",
+    "prettier": "^3.0.0",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.1.6"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,css,md}": [
+      "prettier --write"
+    ]
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}

@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orbit-backend-us-central
+  namespace: orbit
+  labels:
+    app: orbit-backend
+    region: us-central
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: orbit-backend
+      region: us-central
+  template:
+    metadata:
+      labels:
+        app: orbit-backend
+        region: us-central
+    spec:
+      nodeSelector:
+        cloud.google.com/gke-nodepool: us-central-pool
+      containers:
+      - name: backend
+        image: gcr.io/orbit-app/backend:latest
+        ports:
+        - containerPort: 3000
+        env:
+        - name: REGION
+          value: "us-central1"
+        # ... other container config
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orbit-backend-europe-west
+  namespace: orbit
+  labels:
+    app: orbit-backend
+    region: europe-west
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: orbit-backend
+      region: europe-west
+  template:
+    metadata:
+      labels:
+        app: orbit-backend
+        region: europe-west
+    spec:
+      nodeSelector:
+        cloud.google.com/gke-nodepool: europe-west-pool
+      containers:
+      - name: backend
+        image: gcr.io/orbit-app/backend:latest
+        ports:
+        - containerPort: 3000
+        env:
+        - name: REGION
+          value: "europe-west1"
+        # ... other container config

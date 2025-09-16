@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orbit-mobile-build
+  namespace: orbit
+  labels:
+    app: orbit-mobile
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orbit-mobile
+  template:
+    metadata:
+      labels:
+        app: orbit-mobile
+    spec:
+      containers:
+      - name: mobile
+        image: gcr.io/orbit-app/mobile:latest
+        command: ["npm", "run", "build:android"]
+        resources:
+          requests:
+            memory: "4Gi"
+            cpu: "2"
+          limits:
+            memory: "8Gi"
+            cpu: "4"
+        volumeMounts:
+        - name: build-output
+          mountPath: /app/dist
+      volumes:
+      - name: build-output
+        emptyDir: {}
+      restartPolicy: OnFailure

@@ -1,0 +1,61 @@
+name: Preview Environment
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    environment: preview
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Login to Google Cloud
+      uses: google-github-actions/auth@v1
+      with:
+        credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+    - name: Set up Cloud SDK
+      uses: google-github-actions/setup-gcloud@v1
+
+    - name: Configure Docker for GCR
+      run: gcloud auth configure-docker
+
+    - name: Build and push preview images
+      uses: docker/build-push-action@v4
+      with:
+        context: ./packages/backend
+        file: ./infra/docker/backend.Dockerfile
+        push: true
+        tags: gcr.io/${{ secrets.GCP_PROJECT }}/backend:pr-${{ github.event.number }}
+
+    - name: Deploy preview environment
+      run: |
+        gcloud container clusters get-credentials orbit-preview-cluster \
+          --region us-central1 \
+          --project ${{ secrets.GCP_PROJECT }}
+        
+        # Apply preview deployment with PR number
+        cat infra/k8s/backend-deployment.yaml | \
+          sed "s/backend:latest/backend:pr-${{ github.event.number }}/g" | \
+          sed "s/orbit-backend/orbit-backend-pr-${{ github.event.number }}/g" | \
+          kubectl apply -f -
+        
+        # Create preview ingress
+        cat infra/k8s/ingress.yaml | \
+          sed "s/api.orbit-app.com/pr-${{ github.event.number }}.api.orbit-app.com/g" | \
+          kubectl apply -f -
+
+    - name: Comment PR with preview URL
+      uses: actions/github-script@v6
+      with:
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+        script: |
+          github.rest.issues.createComment({
+            issue_number: context.issue.number,
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            body: `Preview environment deployed! 🚀\n\nAPI: https://pr-${{ github.event.number }}.api.orbit-app.com\nFrontend: https://pr-${{ github.event.number }}.orbit-app.com`
+          })

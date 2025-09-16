@@ -1,0 +1,65 @@
+name: CD
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Login to Google Cloud
+      uses: google-github-actions/auth@v1
+      with:
+        credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+    - name: Set up Cloud SDK
+      uses: google-github-actions/setup-gcloud@v1
+
+    - name: Configure Docker for GCR
+      run: gcloud auth configure-docker
+
+    - name: Deploy to Kubernetes
+      run: |
+        gcloud container clusters get-credentials orbit-cluster \
+          --region us-central1 \
+          --project ${{ secrets.GCP_PROJECT }}
+        
+        kubectl set image deployment/orbit-backend \
+          backend=gcr.io/${{ secrets.GCP_PROJECT }}/backend:${{ github.sha }} \
+          -n orbit
+        
+        kubectl set image deployment/orbit-frontend \
+          frontend=gcr.io/${{ secrets.GCP_PROJECT }}/frontend:${{ github.sha }} \
+          -n orbit
+        
+        kubectl rollout status deployment/orbit-backend -n orbit --timeout=300s
+        kubectl rollout status deployment/orbit-frontend -n orbit --timeout=300s
+
+    - name: Run database migrations
+      run: |
+        POD_NAME=$(kubectl get pods -n orbit -l app=orbit-backend -o jsonpath='{.items[0].metadata.name}')
+        kubectl exec -n orbit $POD_NAME -- npm run migrate:up
+
+    - name: Verify deployment
+      run: |
+        curl -f https://api.orbit-app.com/health || exit 1
+        curl -f https://orbit-app.com || exit 1
+
+  notify:
+    runs-on: ubuntu-latest
+    needs: deploy
+    if: always()
+    
+    steps:
+    - name: Send Slack notification
+      uses: 8398a7/action-slack@v3
+      with:
+        status: ${{ job.status }}
+        channel: '#deployments'
+        webhook_url: ${{ secrets.SLACK_WEBHOOK }}
